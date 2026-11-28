@@ -8,7 +8,13 @@ import CopyEmail from "../components/CopyEmail.astro";
 import NowPlaying from "../components/NowPlaying.astro";
 import DomainMark from "../components/DomainMark.astro";
 import { age } from "../scripts/age";
+import { fetchKV, nowSentence } from "../scripts/presence";
 import "../styles/global.css";
+
+// the `now` sentence is baked in when the site is built, so a first visit
+// has it from the first frame instead of reflowing the paragraph half a
+// second in. the live update in the script below takes over from there
+const now = nowSentence((await fetchKV()).now);
 ---
 
 <Layout>
@@ -32,7 +38,9 @@ import "../styles/global.css";
                     most of them live on <GithubLink user="noibs" />.<span
                         class="now"
                         data-now
-                        hidden> at the moment im <span data-now-text></span></span
+                        hidden={!now}> at the moment im <span data-now-text
+                            >{now}</span
+                        ></span
                     >{" "}if you want to get in contact with me, shoot me an
                     email at <CopyEmail email="hi@elliott.hu" />{" "}or find me <span
                         class="nowrap"
@@ -44,6 +52,7 @@ import "../styles/global.css";
                     >
                 </p>
 
+                <div class="below">
                 <p class="projects" data-tip-group>
                     a few survivors: <Tooltip
                         label="togtider"
@@ -72,14 +81,17 @@ import "../styles/global.css";
                     </Tooltip>
                 </p>
 
+                <!-- hangs below the survivors line, outside the layout:
+                     however many lines it needs, nothing above moves -->
                 <NowPlaying />
+                </div>
             </section>
         </main>
     </div>
 
     <script>
         import { initConfetti } from "../scripts/confetti";
-        import { onKV, kvText } from "../scripts/presence";
+        import { onKV, nowSentence } from "../scripts/presence";
         import { keepRagEven } from "../scripts/evenRag";
         import { age } from "../scripts/age";
         initConfetti();
@@ -101,12 +113,11 @@ import "../styles/global.css";
         const nowText = document.querySelector<HTMLElement>("[data-now-text]");
         if (now && nowText) {
             onKV((kv) => {
-                const text = kvText(kv.now, 90);
-                if (text) {
-                    nowText.textContent = /[.!?…]$/.test(text)
-                        ? text
-                        : `${text}.`;
-                }
+                const text = nowSentence(kv.now);
+                // presence updates (song changes etc.) carry the same kv
+                // every time; only touch the paragraph when it changes
+                if (text === (now.hidden ? null : nowText.textContent)) return;
+                if (text) nowText.textContent = text;
                 now.hidden = !text;
                 reflowBio();
             });
@@ -201,9 +212,16 @@ import "../styles/global.css";
 
         /* the survivors line arrives a beat after the bio — two breaths,
            not one block */
-        .projects {
-            align-self: flex-start;
+        /* holds the survivors line and anchors the now-playing line, which
+           is positioned just below it (see NowPlaying). full width, so the
+           now-playing line wraps at the same width as everything else */
+        .below {
+            position: relative;
+            align-self: stretch;
             margin-top: 1.4rem;
+        }
+
+        .projects {
             font-size: 0.95rem;
             color: var(--text-muted);
             animation-delay: 140ms;

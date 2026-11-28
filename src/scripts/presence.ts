@@ -105,22 +105,13 @@ export function onPresence(fn: Listener): void {
     }
 }
 
-const KV_CACHE = "lanyard-kv";
-
+// live kv values. the page is built with the values current at build time
+// (see fetchKV), so this only changes anything if a key was edited since
+// the last deploy. if lanyard goes down, the built-in values simply stay.
 export function onKV(fn: (kv: Record<string, string>) => void): void {
     if (!DISCORD_ID) return;
-    try {
-        const cached = localStorage.getItem(KV_CACHE);
-        if (cached) fn(JSON.parse(cached));
-    } catch {}
-
     onPresence((p) => {
-        if (!p) return;
-        const kv = p.kv ?? {};
-        try {
-            localStorage.setItem(KV_CACHE, JSON.stringify(kv));
-        } catch {}
-        fn(kv);
+        if (p) fn(p.kv ?? {});
     });
 }
 
@@ -131,6 +122,32 @@ export function kvText(value: unknown, max: number): string | null {
     return s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s;
 }
 
+// the `now` key as the end of "at the moment im …": a period is added
+// unless it already ends in punctuation. shared by the build (which bakes
+// it into the html) and the live update, so both produce the same text
+export function nowSentence(value: unknown): string | null {
+    const text = kvText(value, 90);
+    if (!text) return null;
+    return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+// the kv store as of right now, for build time (see index.astro). gives up
+export async function fetchKV(): Promise<Record<string, string>> {
+    if (!DISCORD_ID) return {};
+    try {
+        const res = await fetch(
+            `https://api.lanyard.rest/v1/users/${DISCORD_ID}`,
+            { signal: AbortSignal.timeout(3000) },
+        );
+        const json = await res.json();
+        return json?.data?.kv ?? {};
+    } catch {
+        return {};
+    }
+}
+
 // dev only: preview any state from the console, e.g.
 // __presence({ discord_status: "online", activities: [], ... })
-if (import.meta.env.DEV) (window as any).__presence = emit;
+// (guarded: this file also runs at build time, where there's no window)
+if (import.meta.env.DEV && typeof window !== "undefined")
+    (window as any).__presence = emit;

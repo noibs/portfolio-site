@@ -2,9 +2,10 @@
 import Tooltip from "./Tooltip.astro";
 ---
 
-<!-- only visible while spotify is playing. it always keeps its space in
-     the layout (it's the last line, so the space is invisible) so the
-     paragraph above never jumps when a song starts or stops. -->
+<!-- only visible while spotify is playing. it's positioned below the
+     survivors line rather than placed in the flow, so it takes no space in
+     the layout: whether a song starts, stops, or needs two lines, nothing
+     above it moves. -->
 <p class="np" data-np>
     listening to <Tooltip
         label="…"
@@ -36,7 +37,10 @@ import Tooltip from "./Tooltip.astro";
 
 <style>
     .np {
-        align-self: flex-start;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
         margin: 0.35rem 0 0;
         font-size: 0.95rem;
         line-height: 1.62;
