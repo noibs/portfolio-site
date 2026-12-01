@@ -1,7 +1,7 @@
 ---
 const phases = [
     { label: "bachelor", years: 3 },
-    { label: "candidate", years: 2 },
+    { label: "master's", years: 2 },
 ];
 
 const yearRanges = [
@@ -53,41 +53,37 @@ const phaseGrow = phases.map((_, pi) =>
 >
     <span class="progress__head">
         <span class="progress__year" data-year>
-            {
-                currentYear === 0
-                    ? "not started yet"
-                    : `year ${currentYear} of ${years.length}`
-            }
+            {currentYear === 0
+                ? "not started yet"
+                : `year ${currentYear} of ${years.length}`}
         </span>
-        <span class="progress__pct" data-pct>{totalPct.toFixed(1)}%</span>
+        <span class="progress__pct" data-pct>
+            {totalPct.toFixed(1)}%
+        </span>
     </span>
 
     <span class="progress__bar">
-        {
-            years.map((y, i) => (
+        {years.map((y, i) => (
+            <span
+                class:list={[
+                    "progress__seg",
+                    { "progress__seg--phase-end": isPhaseEnd[i] },
+                ]}
+                style={`flex-grow: ${y.span}`}
+            >
                 <span
-                    class:list={[
-                        "progress__seg",
-                        { "progress__seg--phase-end": isPhaseEnd[i] },
-                    ]}
-                    style={`flex-grow: ${y.span}`}
-                >
-                    <span
-                        class="progress__seg-fill"
-                        data-seg-fill
-                        style={`transform: scaleX(${(fillOf(y) / 100).toFixed(4)})`}
-                    />
-                </span>
-            ))
-        }
+                    class="progress__seg-fill"
+                    data-seg-fill
+                    style={`transform: scaleX(${(fillOf(y) / 100).toFixed(4)})`}
+                />
+            </span>
+        ))}
     </span>
 
     <span class="progress__legend">
-        {
-            phases.map((p, pi) => (
-                <span style={`flex-grow: ${phaseGrow[pi]}`}>{p.label}</span>
-            ))
-        }
+        {phases.map((p, pi) => (
+            <span style={`flex-grow: ${phaseGrow[pi]}`}>{p.label}</span>
+        ))}
     </span>
 </span>
 

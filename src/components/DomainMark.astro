@@ -197,5 +197,9 @@
         document.addEventListener("pointerdown", (e) => {
             if (!root.contains(e.target as Node)) set(false);
         });
+        // escape folds it back without moving focus
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") set(false);
+        });
     });
 </script>

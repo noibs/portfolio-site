@@ -245,6 +245,9 @@ const { user, label = "github" } = Astro.props;
 
         const windowTotal = window.reduce((s, d) => s + d.count, 0);
         total.textContent = windowTotal.toLocaleString();
+        // emptied as well as hidden: the card is the link's aria description,
+        // and some screen readers read hidden text inside a hidden card
+        loading.textContent = "";
         loading.hidden = true;
         body.hidden = false;
     }

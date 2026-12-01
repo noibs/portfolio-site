@@ -1,9 +1,8 @@
 export function initConfetti() {
   const FLAG = `<svg viewBox="0 0 34 26" xmlns="http://www.w3.org/2000/svg"><rect width="34" height="26" fill="#C8102E"/><rect x="12" width="4" height="26" fill="#fff"/><rect y="11" width="34" height="4" fill="#fff"/></svg>`;
 
-  const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-  ).matches;
+  // read on every click, so changing the setting doesn't need a reload
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const GRAVITY = 0.2;
   const DRAG = 0.98;
 
@@ -68,6 +67,21 @@ export function initConfetti() {
       requestAnimationFrame(frame);
   }
 
+  // reduced motion: nothing flies. one small flag fades in on the word's
+  // top-right corner like a sticker (clear of the card above it), holds a
+  // moment and fades out again, so the click still answers
+  function still(r: DOMRect) {
+      const el = document.createElement("span");
+      el.className = "confetti";
+      el.innerHTML = FLAG;
+      el.style.transform = `translate(${r.right + 1}px, ${r.top + 3}px) rotate(-8deg) scale(0.75)`;
+      document.body.appendChild(el);
+      el.animate(
+          [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }],
+          { duration: 1100, easing: "ease" },
+      ).onfinish = () => el.remove();
+  }
+
   const COOLDOWN_MS = 300;
   let lastBurstAt = 0;
 
@@ -75,7 +89,6 @@ export function initConfetti() {
       .querySelectorAll<HTMLElement>("[data-confetti]")
       .forEach((host) => {
           host.addEventListener("click", (e) => {
-              if (reduceMotion) return;
               const now = Date.now();
               if (now - lastBurstAt < COOLDOWN_MS) return;
               lastBurstAt = now;
@@ -84,6 +97,10 @@ export function initConfetti() {
               // whether the button is small or large inside the wrapper
               const target = (e.target as HTMLElement).closest?.("button, a") ?? host;
               const r = target.getBoundingClientRect();
+              if (reduceMotion.matches) {
+                  still(r);
+                  return;
+              }
               burst(r.left + r.width / 2, r.top + r.height / 2);
           });
       });

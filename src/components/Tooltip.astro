@@ -22,22 +22,42 @@ const styleParts = [
     size !== "md" ? `--card-padding: ${PADDING[size]}` : "",
 ].filter(Boolean);
 const style = styleParts.length ? styleParts.join("; ") : undefined;
+
+// ties the trigger to its card, so a screen reader reads the card's
+// contents as the trigger's description when it gets focus
+const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const id = `tip-${slug ? slug + "-" : ""}${Math.random().toString(36).slice(2, 7)}`;
 ---
 
 <span class="tip">
     {
         href ? (
-            <a href={href} target="_blank" rel="noopener">
+            <a
+                href={href}
+                target="_blank"
+                rel="noopener"
+                aria-describedby={id}
+            >
                 {label}
             </a>
         ) : (
-            <button class="action" type="button">
+            <button class="action" type="button" aria-describedby={id}>
                 {label}
             </button>
         )
     }
     <span class="card tip__card" role="tooltip" style={style}>
-        <slot />
+        <!-- the description is the card's content only: the touch hint
+             is left out (it's display:none with a mouse, and on touch
+             aria-expanded already says what the next tap does) -->
+        <span class="tip__content" id={id}><slot /></span>
+        {
+            href && (
+                <span class="tip__hint" aria-hidden="true">
+                    tap again to open ↗
+                </span>
+            )
+        }
     </span>
 </span>
 
@@ -77,6 +97,30 @@ const style = styleParts.length ? styleParts.join("; ") : undefined;
         }
     }
 
+    /* on touch, a link trigger's first tap opens its card and the second
+       follows the link (see script); the hint says so. it only exists where
+       there is no hover, the exact inverse of the script's finePointer */
+    /* a plain block wrapper: the slotted content lays out as before */
+    .tip__content {
+        display: block;
+    }
+
+    .tip__hint {
+        display: none;
+    }
+
+    @media not all and (hover: hover) and (pointer: fine) {
+        .tip__hint {
+            display: block;
+            margin-top: 6px;
+            font-size: 0.72rem;
+            font-style: italic;
+            letter-spacing: 0.02em;
+            color: var(--text-muted);
+            text-align: center;
+        }
+    }
+
     /* grouped switching (only inside [data-tip-group]). declared after the
        hover/focus rules so these win at equal specificity.
        --warm: the incoming card skips the delay and entrance; only its
@@ -88,6 +132,23 @@ const style = styleParts.length ? styleParts.join("; ") : undefined;
     }
     .tip.tip--snap .tip__card {
         transition: none;
+    }
+
+    /* escape put the card away (WCAG 1.4.13: dismissable without moving
+       focus or the pointer). wins over hover, focus and a tap until the
+       pointer leaves or focus moves on (see script) */
+    .tip.tip--dismissed .tip__card {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateX(calc(-50% + var(--shift-x, 0px))) translateY(5px)
+            scale(0.96);
+        transition-delay: 0ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .tip.tip--dismissed .tip__card {
+            transform: translateX(calc(-50% + var(--shift-x, 0px)));
+        }
     }
 </style>
 
@@ -112,21 +173,48 @@ const style = styleParts.length ? styleParts.join("; ") : undefined;
     // the card opened by a tap on a touch screen; only one at a time
     let tapped: HTMLElement | null = null;
 
+    const triggerOf = (tip: HTMLElement) =>
+        tip.querySelector<HTMLElement>(":scope > :is(a, button)");
+
     function setTapped(tip: HTMLElement | null): void {
         if (tapped && tapped !== tip) {
-            cardOf(tapped).classList.remove("is-open");
-        }
-        if (tapped && tip === null) {
-            // android does focus tapped buttons, and :focus-within would
+            const old = tapped;
+            const oldCard = cardOf(old);
+            // tapping from one survivor to the next: the old card goes at
+            // once, so the two never overlap (same rule as the hover hand-over)
+            const group = old.closest("[data-tip-group]");
+            if (tip && group && group === tip.closest("[data-tip-group]")) {
+                old.classList.add("tip--snap");
+                void oldCard.offsetWidth;
+                requestAnimationFrame(() => old.classList.remove("tip--snap"));
+            }
+            oldCard.classList.remove("is-open");
+            // android does focus tapped triggers, and :focus-within would
             // keep the card up; let go so it actually closes
-            tapped.querySelector<HTMLElement>(":scope > button")?.blur();
+            triggerOf(old)?.blur();
         }
         tapped = tip;
         if (tip) {
+            tip.classList.remove("tip--dismissed");
             const card = cardOf(tip);
             place(card);
             card.classList.add("is-open");
         }
+        syncExpanded();
+    }
+
+    // on touch a trigger toggles its card, like a disclosure, so it says
+    // whether the card is open: for a link that is also what tells a screen
+    // reader the next activation follows it. with a mouse the cards are
+    // plain tooltips (hover / focus, read via aria-describedby) and the
+    // attribute would only be noise, so it's left off
+    function syncExpanded(): void {
+        document.querySelectorAll<HTMLElement>(".tip").forEach((tip) => {
+            const trigger = triggerOf(tip);
+            if (!trigger) return;
+            if (finePointer.matches) trigger.removeAttribute("aria-expanded");
+            else trigger.setAttribute("aria-expanded", String(tapped === tip));
+        });
     }
 
     function handOver(group: HTMLElement, tip: HTMLElement): void {
@@ -172,27 +260,70 @@ const style = styleParts.length ? styleParts.join("; ") : undefined;
             place(card);
             if (group) handOver(group, tip);
         };
-        const close = () => tip.classList.remove("tip--warm");
+        // leaving (pointer or focus) also ends an escape dismissal, so the
+        // card works normally the next time round
+        const close = () => tip.classList.remove("tip--warm", "tip--dismissed");
 
-        tip.addEventListener("pointerenter", open);
+        // a touch also fires pointerenter, before its click. the hover
+        // hand-over would then run on a card that isn't opening yet; touch
+        // has its own hand-over in setTapped
+        tip.addEventListener("pointerenter", (e) => {
+            if (e.pointerType !== "touch") open();
+        });
         tip.addEventListener("focusin", open);
         tip.addEventListener("pointerleave", close);
         tip.addEventListener("focusout", close);
 
         // touch screens have no hover, and iOS doesn't focus a tapped button
         // either, so :focus-within never fires there. a tap on a button
-        // trigger (denmark, studying) toggles its card instead. link
-        // triggers (github, SDU, …) still go straight through to the page.
-        const button = tip.querySelector<HTMLButtonElement>(
-            ":scope > button",
-        );
-        button?.addEventListener("click", () => {
+        // trigger (denmark, studying) toggles its card instead. a link
+        // trigger (github, the survivors, now playing) would otherwise go
+        // straight through and its card would never be seen: its first tap
+        // opens the card, and a tap while the card is up follows the link.
+        const trigger = triggerOf(tip);
+        trigger?.addEventListener("click", (e) => {
+            // activating a trigger after escape means "show it again"
+            tip.classList.remove("tip--dismissed");
             if (finePointer.matches) return;
+            if (trigger instanceof HTMLAnchorElement) {
+                if (tapped === tip) {
+                    setTapped(null);
+                    return;
+                }
+                e.preventDefault();
+                setTapped(tip);
+                return;
+            }
             setTapped(tapped === tip ? null : tip);
         });
     });
 
+    // a tap anywhere else closes the tapped card. a tap on another trigger
+    // is left to that trigger's click, which hands over without a gap
     document.addEventListener("pointerdown", (e) => {
-        if (tapped && !tapped.contains(e.target as Node)) setTapped(null);
+        const target = e.target as Element;
+        if (!tapped || tapped.contains(target)) return;
+        if (target.closest(".tip > :is(a, button)")) return;
+        setTapped(null);
+    });
+
+    // escape puts away whatever card is up (hovered, focused or tapped)
+    // without moving focus, so a keyboard user stays where they were
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        document.querySelectorAll<HTMLElement>(".tip").forEach((tip) => {
+            if (tip === tapped || isShowing(cardOf(tip)))
+                tip.classList.add("tip--dismissed");
+        });
+        if (tapped) {
+            cardOf(tapped).classList.remove("is-open");
+            tapped = null;
+            syncExpanded();
+        }
+    });
+
+    syncExpanded();
+    finePointer.addEventListener("change", () => {
+        setTapped(null);
     });
 </script>

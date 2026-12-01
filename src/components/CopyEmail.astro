@@ -6,8 +6,11 @@ interface Props {
 const { email } = Astro.props;
 ---
 
+<!-- a real mailto link underneath: phones (and anything without the
+     script) get their mail app. with a mouse, a plain click copies the
+     address instead, and a modified click still falls through to mail -->
 <span class="copy" data-copy data-email={email}>
-    <button class="action" type="button">{email}</button>
+    <a class="action copy__link" href={`mailto:${email}`}>{email}</a>
 
     <span class="card copy__card" role="status" aria-live="polite" data-feedback
     ></span>
@@ -17,6 +20,15 @@ const { email } = Astro.props;
     .copy {
         position: relative;
         white-space: nowrap;
+    }
+
+    /* dotted where it copies, like the other actions; on touch it is an
+       ordinary link that opens mail, so it gets the solid link underline */
+    @media not all and (hover: hover) and (pointer: fine) {
+        .copy__link {
+            text-decoration-style: solid;
+            text-underline-offset: 0.18em;
+        }
     }
 
     .copy__card {
@@ -64,7 +76,10 @@ const { email } = Astro.props;
     import { place } from "../scripts/place";
 
     const HOLD_MS = 1400;
-    const isMac = /mac|iphone|ipad/i.test(navigator.userAgent);
+    // only reached with a mouse, so this is a desktop (or an ipad with a
+    // trackpad, which reports itself as a mac and has a ⌘ key)
+    const isMac = /mac/i.test(navigator.userAgent);
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
 
     const CHECK_SVG =
         '<svg class="copy__check" width="11" height="11" ' +
@@ -75,10 +90,10 @@ const { email } = Astro.props;
         'stroke-linejoin="round" pathLength="1"/></svg>';
 
     function initCopy(root: HTMLElement): void {
-        const button = root.querySelector<HTMLButtonElement>("button");
+        const link = root.querySelector<HTMLAnchorElement>("a");
         const card = root.querySelector<HTMLElement>("[data-feedback]");
         const email = root.dataset.email;
-        if (!button || !card || !email) return;
+        if (!link || !card || !email) return;
 
         let timer: number | undefined;
 
@@ -93,7 +108,18 @@ const { email } = Astro.props;
             );
         };
 
-        button.addEventListener("click", async () => {
+        document.addEventListener("keydown", (e) => {
+            if (e.key !== "Escape") return;
+            window.clearTimeout(timer);
+            card.classList.remove("is-open");
+        });
+
+        link.addEventListener("click", async (e) => {
+            // touch: let the mailto through. ⌘/ctrl/shift-click: the person
+            // asked for their mail app, let it through too
+            if (!finePointer.matches) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
             try {
                 await navigator.clipboard.writeText(email);
                 show(CHECK_SVG + "copied");
@@ -101,7 +127,7 @@ const { email } = Astro.props;
                 // clipboard needs a secure context, and can still be refused —
                 // don't claim success. select the text so they can copy it themselves.
                 const range = document.createRange();
-                range.selectNodeContents(button);
+                range.selectNodeContents(link);
                 const sel = window.getSelection();
                 sel?.removeAllRanges();
                 sel?.addRange(range);

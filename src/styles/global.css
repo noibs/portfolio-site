@@ -1,11 +1,10 @@
 :root {
     --bg: oklch(0.14 0.006 60);
     --surface: oklch(0.16 0.007 60);
-    /* contrast vs --bg / --surface: muted 4.6 / 4.5, dim 6.9 / 6.7,
-       bright 16.7 / 16.3. muted is the floor for WCAG AA (4.5:1) on both,
-       so don't go darker */
-    --text-muted: oklch(0.58 0.008 60);
-    --text-dim: oklch(0.68 0.010 60);
+    /* contrast vs --bg / --surface: muted 5.0 / 4.9, dim 6.9 / 6.7,
+       bright 16.7 / 16.3. */
+    --text-muted: oklch(0.6 0.008 60);
+    --text-dim: oklch(0.68 0.01 60);
     --text-bright: oklch(0.94 0.006 65);
     --font: "Newsreader", var(--font-newsreader), Georgia, serif;
     --size: clamp(1.2rem, 1rem + 0.55vw, 1.3rem);
@@ -13,49 +12,57 @@
 
 a,
 .action {
-  color: var(--text-bright);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
-  text-decoration-color: color-mix(in oklch, var(--text-bright) 42%, transparent);
-  /* inline-block so transform: scale on :active applies. single-word triggers
+    color: var(--text-bright);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-color: color-mix(
+        in oklch,
+        var(--text-bright) 42%,
+        transparent
+    );
+    /* inline-block so transform: scale on :active applies. single-word triggers
      don't wrap, so this doesn't change layout. */
-  display: inline-block;
-  transition:
-    text-decoration-color 200ms ease,
-    color 200ms ease,
-    transform 120ms cubic-bezier(0.32, 0.72, 0, 1);
+    display: inline-block;
+    transition:
+        text-decoration-color 200ms ease,
+        color 200ms ease,
+        transform 120ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 a:active,
 .action:active {
-  transform: scale(0.97);
+    transform: scale(0.97);
 }
 
-a { text-decoration-style: solid; }
+a {
+    text-decoration-style: solid;
+}
 
 .action {
-  text-decoration-style: dotted;
-  text-underline-offset: 0.2em;
-  background: none;
-  border: 0;
-  padding: 0;
+    text-decoration-style: dotted;
+    text-underline-offset: 0.2em;
+    background: none;
+    border: 0;
+    padding: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  a:hover,
-  .action:hover { text-decoration-color: var(--text-bright); }
+    a:hover,
+    .action:hover {
+        text-decoration-color: var(--text-bright);
+    }
 }
 
 a:focus-visible,
 .action:focus-visible {
-  outline: 1px solid var(--text-dim);
-  outline-offset: 3px;
-  border-radius: 1px;
-  text-decoration-color: var(--text-bright);
+    outline: 1px solid var(--text-dim);
+    outline-offset: 3px;
+    border-radius: 1px;
+    text-decoration-color: var(--text-bright);
 }
 
 ::selection {
@@ -63,52 +70,53 @@ a:focus-visible,
 }
 
 .card {
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 50%;
 
-  width: var(--card-width, max-content);
-  max-width: min(var(--card-max-width, 280px), calc(100vw - 2rem));
-  padding: var(--card-padding, 14px);
+    width: var(--card-width, max-content);
+    max-width: min(var(--card-max-width, 280px), calc(100vw - 2rem));
+    padding: var(--card-padding, 14px);
 
-  background: var(--surface);
-  border: 1px solid color-mix(in oklch, var(--text-bright) 6%, transparent);
-  border-radius: 10px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+    background: var(--surface);
+    border: 1px solid color-mix(in oklch, var(--text-bright) 6%, transparent);
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
 
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  /* --shift-x nudges the card back on-screen when centering on the trigger
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    /* --shift-x nudges the card back on-screen when centering on the trigger
      would push it past a viewport edge (set by Tooltip's placement script) */
-  transform: translateX(calc(-50% + var(--shift-x, 0px))) translateY(5px) scale(0.96);
-  /* cards are anchored above their trigger; growing from the bottom edge
+    transform: translateX(calc(-50% + var(--shift-x, 0px))) translateY(5px)
+        scale(0.96);
+    /* cards are anchored above their trigger; growing from the bottom edge
      means they visually emerge from the trigger rather than empty air */
-  transform-origin: 50% 100%;
-  transition:
-    opacity 200ms ease,
-    transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
-    /* visibility is discrete — this delays the switch so opacity finishes
+    transform-origin: 50% 100%;
+    transition:
+        opacity 200ms ease,
+        transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+        /* visibility is discrete — this delays the switch so opacity finishes
        fading before the element becomes non-hittable on close */
-    visibility 200ms;
-  transition-delay: 0ms;
-  z-index: 50;
+        visibility 200ms;
+    transition-delay: 0ms;
+    z-index: 50;
 
-  will-change: transform, opacity;
+    will-change: transform, opacity;
 }
 
 .card.is-open {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(calc(-50% + var(--shift-x, 0px))) translateY(0);
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(calc(-50% + var(--shift-x, 0px))) translateY(0);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card,
-  .card.is-open {
-    transform: translateX(calc(-50% + var(--shift-x, 0px)));
-    transition:
-      opacity 200ms ease,
-      visibility 200ms;
-  }
+    .card,
+    .card.is-open {
+        transform: translateX(calc(-50% + var(--shift-x, 0px)));
+        transition:
+            opacity 200ms ease,
+            visibility 200ms;
+    }
 }

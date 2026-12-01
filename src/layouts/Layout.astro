@@ -4,7 +4,8 @@ import { age } from "../scripts/age";
 
 // search engines and link previews only ever see the built html, so this
 // is as current as the last deploy
-const description = `hi, im elliott. ${age()}, robotics at SDU.`;
+const description = `hi, im elliott hartmann ulriksen. ${age()}, studying robotics at SDU in odense, denmark.`;
+const title = "elliott hartmann ulriksen";
 ---
 
 <!doctype html>
@@ -17,14 +18,23 @@ const description = `hi, im elliott. ${age()}, robotics at SDU.`;
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" href="/favicon.svg" />
         <Font cssVariable="--font-newsreader" preload />
-        <title>elliott</title>
+        <title>{title}</title>
         <meta name="description" content={description} />
         <link rel="canonical" href="https://elliott.hu" />
-        <meta property="og:title" content="elliott" />
+        <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:url" content="https://elliott.hu" />
         <meta property="og:type" content="website" />
-        <meta name="twitter:card" content="summary" />
+        <!-- the domain mark's name, as a card for discord / linkedin
+             previews. absolute url: some scrapers don't resolve relative ones -->
+        <meta property="og:image" content="https://elliott.hu/og.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta
+            property="og:image:alt"
+            content="elliott hartmann ulriksen, robotics at sdu, odense"
+        />
+        <meta name="twitter:card" content="summary_large_image" />
     </head>
     <body>
         <slot />
